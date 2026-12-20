@@ -370,4 +370,4 @@ function connect() {
 }
 setInterval(() => { if (dws && dws.readyState === WebSocket.OPEN) dws.send(JSON.stringify({ ping: 1 })); }, 30000);
 
-server.listen(PORT, '127.0.0.1', () => { console.log(`http://localhost:${PORT}`); connect(); });
+server.listen(PORT, '0.0.0.0', () => { console.log(`Listening on ${PORT}`); connect(); });
