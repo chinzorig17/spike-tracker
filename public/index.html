@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spike Tracker</title>
+<style>
+:root{--bg:#12161c;--panel:#1a2029;--line:#2a3340;--text:#dbe1ea;--muted:#8692a6;--up:#3fb8a5;--down:#e5675c;--amber:#e8b04a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:8px 16px;align-items:end;padding:16px 20px;border-bottom:1px solid var(--line)}
+.hl{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 24px;min-width:0}
+.selrow{display:flex;align-items:center;gap:24px}
+.pwrap{display:flex;align-items:baseline;gap:8px}
+.cur{font-style:normal;font-size:12px;font-weight:700;letter-spacing:.08em;color:var(--up);background:rgba(63,184,165,.12);border:1px solid rgba(63,184,165,.45);border-radius:4px;padding:1px 7px}
+.clock{display:flex;align-items:baseline;gap:10px;margin-top:12px}
+#clkDate{color:var(--muted);font-size:14px;letter-spacing:.04em}
+#clkTime{font-size:22px;font-weight:600;letter-spacing:.06em;color:var(--text)}
+.clock i{font-style:normal;font-size:10px;font-weight:600;color:var(--amber);border:1px solid var(--amber);border-radius:3px;padding:0 4px}
+#feedBox{margin-left:auto}
+.ftitle{font-size:12px;color:var(--muted);height:24px;margin-bottom:2px;display:flex;align-items:center}
+.brand{font-size:13px;color:var(--muted);height:24px;margin-bottom:2px;display:flex;align-items:center;gap:8px}
+.brand b{color:#ff444f;font-size:18px;font-weight:800;letter-spacing:.14em;text-shadow:0 0 14px rgba(255,68,79,.45)}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:6px 10px;font:600 16px system-ui,sans-serif}
+h2{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 8px}
+.price{font-size:24px;font-weight:600}
+#status{font-size:12px;color:var(--muted);grid-column:1/-1}
+#feed{scrollbar-color:#3a4658 transparent;scrollbar-width:thin;flex:0 1 auto;width:max-content;min-width:340px;max-width:100%;max-height:84px;overflow-y:auto;border:1px solid var(--line);border-radius:4px;padding:4px 10px;background:var(--panel)}
+#feed li{display:block;padding:1px 0;font-size:13px;cursor:pointer;white-space:nowrap}
+#feed li b{display:inline;font-weight:700;margin-left:4px}
+#feed li b.BUY{color:var(--up)}
+#feed li b.SELL{color:var(--down)}
+#feed li span{display:inline;color:var(--muted);font-size:13px;margin-left:10px}
+.new{background:var(--amber);color:#12161c;font-size:10px;font-weight:700;border-radius:3px;padding:0 5px;margin-left:8px}
+.counter{margin-left:auto;text-align:right}
+.counter b{display:block;font-size:48px;line-height:1;color:var(--amber);font-weight:700}
+.counter span{color:var(--muted);font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:16px 20px 32px;align-items:start}
+.left{min-width:0}
+#chart{height:460px;border:1px solid var(--line);border-radius:4px}
+aside section{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px 14px;margin-bottom:12px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;gap:10px;align-items:flex-start;padding:5px 0}
+li b{display:block;font-weight:600}
+li span{color:var(--muted);font-size:12px}
+.dot{flex:none;width:20px;height:20px;border-radius:50%;background:var(--down);color:#12161c;font-size:12px;line-height:20px;text-align:center;font-weight:700;margin-top:1px}
+li.on .dot{background:var(--up)}
+li:not(.on) b{color:var(--muted)}
+#score{float:right;color:var(--text)} #score.hit{color:var(--up)}
+.small{margin:8px 0 0;font-size:12px;color:var(--muted)}
+dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0}
+dt{color:var(--muted)} dd{margin:0;text-align:right;font-weight:600}
+dt.wide,dd.wide{grid-column:1/-1;text-align:left}
+dd.wide{font-weight:500;word-break:break-word}
+.note{padding:10px 0 0;margin:0;color:var(--muted);font-size:12px}
+.wrap{padding:8px 0 0;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500} th:first-child,td:first-child{text-align:left}
+.BUY{color:var(--up)} .SELL{color:var(--down)} .pos{color:var(--up)} .neg{color:var(--down)}
+@media(max-width:860px){header{grid-template-columns:1fr}.counter{margin-left:0;text-align:left}#feedBox{margin-left:0}main{grid-template-columns:1fr}#chart{height:340px}.counter b{font-size:36px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="hl">
+  <div><div class="brand"><b>DERIV</b> Synthetic Index</div><div class="selrow"><select id="symSel" aria-label="Index сонгох"></select><div class="pwrap"><div class="price" id="price">—</div><i class="cur">USD</i></div></div>
+    <div class="clock"><span id="clkDate"></span><b id="clkTime"></b><i>JST</i></div></div>
+  <div id="feedBox"><div class="ftitle">Сүүлийн сигналууд</div>
+  <div id="feed"><ul id="feedList"><li style="cursor:default"><span>Сигнал хараахан гараагүй</span></li></ul></div></div>
+  </div>
+  <div class="counter"><b id="since">—</b><span id="sinceLbl">tick, сүүлийн spike-аас хойш</span></div>
+  <div id="status">Серверт холбогдож байна...</div>
+</header>
+<main>
+  <div class="left"><div id="chart"></div>
+<p class="note">Сигнал нь таамаг биш, дүрэмд суурилсан дохио. Үр дүнг баруун талын статистикаас шалгаж, бодит мөнгө зарцуулахаасаа өмнө олон сигналаар forward-test хийнэ үү. Цагийг JST-ээр харуулна.</p>
+<div class="wrap"><h2>Сигналын түүх</h2>
+<table><thead><tr><th>Цаг</th><th>Чиглэл</th><th>Entry</th><th>SL</th><th>TP</th><th>Нөхцөл</th><th>Төлөв</th><th>Үр дүн</th></tr></thead>
+<tbody id="rows"><tr><td colspan="8" style="text-align:left;color:#8692a6">Сигнал хараахан гараагүй. Нөхцөл хангагдахад энд бүртгэгдэнэ.</td></tr></tbody></table></div>
+</div>
+  <aside>
+    <section><h2>Сигналын нөхцөл <b id="score"></b></h2><ul id="checks"></ul><p class="small" id="chkNote"></p></section>
+    <section><h2>Сигналын статистик</h2><dl>
+      <dt>Хаагдсан / нийт</dt><dd id="cl">—</dd>
+      <dt>Win rate</dt><dd id="wr">—</dd>
+      <dt>Profit factor</dt><dd id="pf">—</dd>
+      <dt>Нэг арилжааны дундаж (R)</dt><dd id="ex">—</dd>
+      <dt>Нийт үр дүн (R)</dt><dd id="tr">—</dd></dl></section>
+    <section><h2>Spike хоорондын зай (tick)</h2><dl>
+      <dt>Бүртгэсэн spike</dt><dd id="sp">—</dd>
+      <dt>Дундаж</dt><dd id="sa">—</dd>
+      <dt>Хамгийн бага / их</dt><dd id="sm">—</dd>
+      <dt class="wide">Сүүлийн зайнууд</dt><dd class="wide" id="sr">—</dd></dl></section>
+    <section><h2>Индикатор (одоогийн лаа)</h2><dl>
+      <dt>RSI 14</dt><dd id="rsi">—</dd>
+      <dt>EMA 50</dt><dd id="e50">—</dd>
+      <dt>EMA 200</dt><dd id="e200">—</dd></dl></section>
+  </aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+const JST = 9 * 3600, $ = id => document.getElementById(id);
+const fmt = (v, d = 3) => v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d);
+const T = c => c.time + JST;
+const chart = LightweightCharts.createChart($('chart'), {
+  autoSize: true,
+  layout: { background: { color: '#12161c' }, textColor: '#8692a6' },
+  grid: { vertLines: { color: '#1c232d' }, horzLines: { color: '#1c232d' } },
+  timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#2a3340' },
+  rightPriceScale: { borderColor: '#2a3340' }
+});
+let gran = 60, firstTime = 0, lastTime = 0;
+let lines = [], levels = []; // нээлттэй сигналын TP/SL шугам ба түвшин
+const candle = chart.addCandlestickSeries({
+  // TP/SL шугам chart-ийн харагдах хүрээнээс гарахгүйн тулд үнийн хүрээнд оруулна
+  autoscaleInfoProvider: original => {
+    const r = original();
+    if (!r || !levels.length) return r;
+    return { priceRange: { minValue: Math.min(r.priceRange.minValue, ...levels), maxValue: Math.max(r.priceRange.maxValue, ...levels) }, margins: r.margins };
+  },
+  upColor: '#3fb8a5', downColor: '#e5675c', borderVisible: false, wickUpColor: '#3fb8a5', wickDownColor: '#e5675c' });
+const line = color => chart.addLineSeries({ color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+const e50 = line('#e8b04a'), e200 = line('#7aa2f7');
+const seg = color => chart.addLineSeries({ color, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+const tpSeries = seg('#3fb8a5'), slSeries = seg('#e5675c'); // хаагдсан сигналуудын TP/SL сегмент
+const STATUS = { open: 'Нээлттэй', win: 'Ашигтай', loss: 'Алдагдалтай', expired: 'Хугацаа дууссан' };
+const EMPTY = '<tr><td colspan="8" style="text-align:left;color:#8692a6">Сигнал хараахан гараагүй. Нөхцөл хангагдахад энд бүртгэгдэнэ.</td></tr>';
+let cur = 'BOOM1000', ws = null, signals = [], minScore = 4, loaded = null;
+const ORDER = ['sweep', 'bos', 'fvg', 'rsi', 'ema']; // нөхцлийн дугаар 1-5
+const RULES = {
+  BUY: { sweep: ['Liquidity Sweep', 'Сүүлийн swing low-г шүүрдээд дээш хаагдсан'], bos: ['BOS', 'Swing high-г дээш эвдэж хаагдсан'],
+    fvg: ['FVG', 'Дүүрээгүй bullish цоорхой байна'], rsi: ['RSI', 'RSI 35-аас бага'], ema: ['EMA', 'EMA 50 нь EMA 200-аас дээгүүр'] },
+  SELL: { sweep: ['Liquidity Sweep', 'Сүүлийн swing high-г шүүрдээд доош хаагдсан'], bos: ['BOS', 'Swing low-г доош эвдэж хаагдсан'],
+    fvg: ['FVG', 'Дүүрээгүй bearish цоорхой байна'], rsi: ['RSI', 'RSI 65-аас их'], ema: ['EMA', 'EMA 50 нь EMA 200-аас доогуур'] }
+};
+function renderChecks(ck) {
+  const rules = RULES[cur.startsWith('BOOM') ? 'BUY' : 'SELL'];
+  $('chkNote').textContent = `Хаагдсан лаа бүр дээр шинэчлэгдэнэ. ${minScore}/5 хангагдвал сигнал гарна.`;
+  if (!ck) { $('checks').innerHTML = '<li><span>Өгөгдөл хүлээж байна...</span></li>'; $('score').textContent = ''; return; }
+  $('score').textContent = `${ck.score}/5`;
+  $('score').className = ck.score >= minScore ? 'hit' : '';
+  $('checks').innerHTML = ORDER.map((k, n) => {
+    const on = ck.conds[k], extra = k === 'rsi' && ck.rsi != null ? ` (одоо ${ck.rsi.toFixed(1)})` : '';
+    return `<li class="${on ? 'on' : ''}"><i class="dot">${on ? '✓' : '✕'}</i><div><b>${n + 1}. ${rules[k][0]}</b><span>${rules[k][1]}${extra}</span></div></li>`;
+  }).join('');
+}
+
+function ohlc(c) { return { time: T(c), open: c.open, high: c.high, low: c.low, close: c.close }; }
+function showInd(c) { $('rsi').textContent = fmt(c.rsi, 1); $('e50').textContent = fmt(c.ema50); $('e200').textContent = fmt(c.ema200); }
+function showSince(n, baseline) {
+  $('since').textContent = n;
+  $('sinceLbl').textContent = baseline ? 'tick, сүүлийн spike-аас хойш' : 'tick, түүхэнд spike олдсонгүй (энэ тооноос их байж болно)';
+}
+function fitView(n) {
+  chart.priceScale('right').applyOptions({ autoScale: true });
+  if (n) chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - 150), to: n + 5 });
+}
+function clearLines() { lines.forEach(l => candle.removePriceLine(l)); lines = []; levels = []; }
+function drawLines() {
+  clearLines();
+  signals.filter(s => s.status === 'open').forEach(s => {
+    [['TP', s.tp, '#3fb8a5'], ['SL', s.sl, '#e5675c']].forEach(([title, price, color]) => {
+      lines.push(candle.createPriceLine({ price, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title }));
+      levels.push(price);
+    });
+  });
+}
+function resetView() {
+  clearLines(); tpSeries.setData([]); slSeries.setData([]); firstTime = 0; lastTime = 0;
+  chart.priceScale('right').applyOptions({ autoScale: true });
+  candle.setData([]); candle.setMarkers([]); e50.setData([]); e200.setData([]); signals = [];
+  ['price', 'since', 'rsi', 'e50', 'e200'].forEach(id => $(id).textContent = '—');
+  $('rows').innerHTML = EMPTY; renderChecks(null);
+}
+// Сигнал хаагдсан лааны цаг (сигнал гарсан лаанаас хойш, сүүлийн лаанаас хэтрэхгүй)
+function closeTime(s) {
+  if (s.status === 'open' || s.time < firstTime) return null;
+  let b = Math.floor((s.closedAt || s.time) / gran) * gran;
+  if (lastTime) b = Math.min(b, lastTime);
+  return b > s.time ? b : null;
+}
+function setMarkers() {
+  const m = [];
+  signals.forEach(s => {
+    const buy = s.dir === 'BUY';
+    m.push({ time: s.time + JST, position: buy ? 'belowBar' : 'aboveBar', color: buy ? '#3fb8a5' : '#e5675c', shape: buy ? 'arrowUp' : 'arrowDown', text: s.dir });
+    const b = closeTime(s);
+    if (b === null) return;
+    const rr = (s.r > 0 ? '+' : '') + s.r + 'R';
+    if (s.status === 'win') m.push({ time: b + JST, position: buy ? 'aboveBar' : 'belowBar', color: '#3fb8a5', shape: 'circle', text: 'TP ✓ ' + rr });
+    else if (s.status === 'loss') m.push({ time: b + JST, position: buy ? 'belowBar' : 'aboveBar', color: '#e5675c', shape: 'circle', text: 'SL ✗ ' + rr });
+    else m.push({ time: b + JST, position: buy ? 'aboveBar' : 'belowBar', color: '#8692a6', shape: 'circle', text: 'EXP ' + rr });
+  });
+  candle.setMarkers(m.sort((x, y) => x.time - y.time));
+}
+// Хаагдсан сигнал бүрийн TP/SL түвшинг орсон лаанаас хаагдсан лаа хүртэл тасархай сегментээр зурна
+function drawHistory() {
+  const tp = [], sl = [];
+  let last = 0;
+  [...signals].sort((x, y) => x.time - y.time).forEach(s => {
+    const b = closeTime(s);
+    if (b === null || s.time <= last) return;
+    tp.push({ time: s.time + JST, value: s.tp }, { time: b + JST, value: s.tp });
+    sl.push({ time: s.time + JST, value: s.sl }, { time: b + JST, value: s.sl });
+    last = b;
+    if (b + gran <= lastTime) { tp.push({ time: b + gran + JST }); sl.push({ time: b + gran + JST }); last = b + gran; } // сегментүүдийг таслах
+  });
+  tpSeries.setData(tp); slSeries.setData(sl);
+}
+function render(st) {
+  signals = st.signals; minScore = st.minScore; gran = st.gran || 60; setMarkers(); drawHistory(); drawLines();
+  const s = st.stats, sp = st.spikes;
+  $('cl').textContent = `${s.closed} / ${s.total}`;
+  $('wr').textContent = s.winRate == null ? '—' : s.winRate.toFixed(1) + '%';
+  $('pf').textContent = fmt(s.profitFactor, 2);
+  $('ex').textContent = fmt(s.expectancy, 2);
+  $('tr').textContent = fmt(s.totalR, 2);
+  $('sp').textContent = sp.total;
+  $('sa').textContent = sp.avg == null ? '—' : sp.avg;
+  $('sm').textContent = sp.min == null ? '—' : `${sp.min} / ${sp.max}`;
+  $('sr').textContent = sp.recent.length ? sp.recent.join(', ') : '—';
+  if (!signals.length) { $('rows').innerHTML = EMPTY; return; }
+  $('rows').innerHTML = signals.map(x => {
+    const when = new Date((x.time + JST) * 1000).toISOString().slice(0, 16).replace('T', ' ');
+    const names = Object.keys(x.conds).filter(k => x.conds[k]).join(', ');
+    const nums = ORDER.map((k, i) => x.conds[k] ? i + 1 : 0).filter(Boolean).join(',');
+    const cls = x.r == null ? '' : x.r > 0 ? 'pos' : 'neg';
+    return `<tr><td>${when}</td><td class="${x.dir}">${x.dir}</td><td>${fmt(x.entry)}</td><td>${fmt(x.sl)}</td><td>${fmt(x.tp)}</td>` +
+      `<td title="${x.score}/5: ${names}">${nums}</td><td>${STATUS[x.status]}</td><td class="${cls}">${x.r == null ? '—' : x.r + 'R'}</td></tr>`;
+  }).join('');
+}
+function fillSymbols(list) {
+  $('symSel').innerHTML = list.map(s => `<option value="${s.symbol}"${s.ok ? '' : ' disabled'}>${s.label}${s.ok ? '' : ' (боломжгүй)'}</option>`).join('');
+  $('symSel').value = cur;
+}
+let feed = [];
+function renderFeed() {
+  if (!feed.length) return;
+  const now = Date.now();
+  $('feedList').innerHTML = feed.map(f => {
+    const when = new Date((f.time + JST) * 1000).toISOString().slice(0, 16).replace('T', ' ');
+    const isNew = now - f.created < 10 * 60 * 1000;
+    return `<li data-sym="${f.symbol}">${f.label.toUpperCase()} <b class="${f.dir}">${f.dir}</b><span>${when}</span>${isNew ? '<i class="new">NEW</i>' : ''}</li>`;
+  }).join('');
+}
+setInterval(renderFeed, 15000);
+$('feedList').onclick = e => { const li = e.target.closest('li'); if (li && li.dataset.sym) switchTo(li.dataset.sym); };
+function switchTo(sym) {
+  cur = sym; loaded = null; $('symSel').value = sym; resetView();
+  $('status').textContent = 'Ачаалж байна...'; select(cur);
+}
+function select(sym) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'select', symbol: sym })); }
+$('symSel').onchange = e => switchTo(e.target.value);
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}`);
+  ws.onopen = () => { $('status').textContent = 'Серверт холбогдсон'; select(cur); };
+  ws.onclose = () => { $('status').textContent = 'Сервертэй холболт тасарсан, дахин оролдож байна...'; setTimeout(connect, 2000); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'symbols') return fillSymbols(m.list);
+    if (m.type === 'feed') { feed = m.list; renderFeed(); return; }
+    if (m.type === 'status') { $('status').textContent = m.text; return; }
+    if (m.symbol !== cur) return;
+    if (m.type === 'init') {
+      // Нэг index дээр дахин init ирвэл (дахин холбогдох гэх мэт) хэрэглэгчийн тохируулсан харагдацыг хадгална
+      const keep = loaded === m.symbol && m.candles.length > 0;
+      const range = keep ? chart.timeScale().getVisibleLogicalRange() : null;
+      if (!keep) resetView();
+      loaded = m.symbol;
+      candle.setData(m.candles.map(ohlc));
+      firstTime = m.candles.length ? m.candles[0].time : 0;
+      lastTime = m.candles.length ? m.candles[m.candles.length - 1].time : 0;
+      e50.setData(m.candles.slice(49).map(c => ({ time: T(c), value: c.ema50 })));
+      e200.setData(m.candles.slice(199).map(c => ({ time: T(c), value: c.ema200 })));
+      if (keep && range) chart.timeScale().setVisibleLogicalRange(range); else fitView(m.candles.length);
+      if (m.candles.length) showInd(m.candles[m.candles.length - 1]);
+      if (m.price != null) { $('price').textContent = fmt(m.price); showSince(m.since, m.baseline); }
+      render(m.state); renderChecks(m.checks);
+      $('status').textContent = m.error ? 'Энэ index Deriv-ээс ирсэнгүй: ' + m.error
+        : m.candles.length ? 'Live өгөгдөл хүлээн авч байна' : 'Өгөгдөл хүлээж байна...';
+    } else if (m.type === 'candle') {
+      const c = m.candle;
+      candle.update(ohlc(c)); showInd(c); lastTime = Math.max(lastTime, c.time);
+      if (c.ema50 != null) e50.update({ time: T(c), value: c.ema50 });
+      if (c.ema200 != null) e200.update({ time: T(c), value: c.ema200 });
+    } else if (m.type === 'tick') {
+      $('price').textContent = fmt(m.price); showSince(m.since, m.baseline);
+    } else if (m.type === 'checks') renderChecks(m.checks);
+    else if (m.type === 'state') render(m.state);
+  };
+}
+function tickClock() {
+  const d = new Date(Date.now() + JST * 1000).toISOString();
+  $('clkDate').textContent = d.slice(0, 10); $('clkTime').textContent = d.slice(11, 19);
+}
+tickClock(); setInterval(tickClock, 1000);
+connect();
+</script>
+</body>
+</html>
