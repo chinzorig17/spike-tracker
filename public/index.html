@@ -255,7 +255,8 @@ function select(sym) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t
 $('symSel').onchange = e => switchTo(e.target.value);
 
 function connect() {
-  ws = new WebSocket(`ws://${location.host}`);
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}`);
   ws.onopen = () => { $('status').textContent = 'Серверт холбогдсон'; select(cur); };
   ws.onclose = () => { $('status').textContent = 'Сервертэй холболт тасарсан, дахин оролдож байна...'; setTimeout(connect, 2000); };
   ws.onmessage = e => {
